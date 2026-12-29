@@ -1,0 +1,1012 @@
+-- =====================================================================
+-- PUMP LOT ANOMALY (70980777393906) - OMEGA ALL-IN-ONE (PRISM SIDE-HUD)
+-- =====================================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Stats = game:GetService("Stats")
+local VirtualInputManager = pcall(function() return game:GetService("VirtualInputManager") end) and game:GetService("VirtualInputManager") or nil
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+if getgenv and getgenv().__PUMP_LOT_OMEGA_RESTORED_CLEANUP then
+	pcall(getgenv().__PUMP_LOT_OMEGA_RESTORED_CLEANUP)
+end
+
+-- ==========================================
+-- 1. CONFIG (ALL-IN-ONE BALANCED)
+-- ==========================================
+local Config = {
+	TargetPlaceId = 70980777393906,
+	ToggleKey = Enum.KeyCode.RightShift,
+	ChantKey = Enum.KeyCode.G,
+	FarmKey = Enum.KeyCode.F,
+	PumpKey = Enum.KeyCode.H,
+
+	RequireKey = true,
+	ValidKeys = { "PUMP-VIP-2026", "ANOMALY-FREE", "MARK-HUB-PRO" },
+	KeyHint = "PlaceId: 70980777393906 | คีย์ทดลอง: PUMP-VIP-2026",
+
+	TurboMode = true,
+	ScanInterval = 2.0,
+	FarmStepDelay = 0.65,
+	WarpSettleDelay = 0.20,
+	WarpGlobalLock = 0.75,
+	WarpArriveTolerance = 26.0,
+	WarpMaxRetries = 4,
+	StageCooldown = 3.2,
+	StageFailBackoff = 2.0,
+	ShrineOfferCooldown = 30.0,
+	ShrineRequireDepletedPrompt = false,
+	AllowPlayerCustomerFallback = true,
+	AllowSafeEmptyAnchorPay = true,
+	ForceShopOpenForPay = true,
+	GeneratorCooldown = 35.0,
+	ShopToggleCooldown = 15.0,
+	InteractRetries = 2,
+	InteractRange = 95,
+	WarpHeightOffset = 3.5,
+	RescanBeforeEachStage = false,
+
+	AutoEquipInFlow = true,
+	KeepFuelEquippedOnPump = true,
+	StrictPlaceCheck = false,
+
+	AutoPumpGauge = true,
+	PumpUseE = true,
+	PumpUseSpace = true,
+	PumpYellowLimit = 0.78,
+	PumpHardStopLimit = 0.80,
+	PumpGreenMin = 0.55,
+	PumpGreenMax = 0.76,
+	PumpTapCooldown = 0.08,
+
+	AutoFarm = false,
+	AutoShopControl = false,
+	AutoInteractAfterWarp = true,
+	NoClipOnFarm = true,
+	FuelPriority = "AUTO", -- AUTO | DIESEL | GASOLINE
+
+	ESP = true,
+	ShowPlayers = true,
+	ShowGhosts = true,
+	ShowInvisible = true,
+	ScanNonHumanoidGhosts = true,
+	StrictHumanCheck = true,
+	InvisibleThreshold = 0.85,
+	ESPMaxDistance = 3500,
+	MaxHighlights = 28,
+	CustomerScanRadius = 65,
+	GhostEscapeRadius = 22,
+	GhostFrontRadius = 40,
+	HumanFrontRadius = 65,
+	MinGhostMoveSpeed = 0.35,
+
+	WalkSpeed = 16,
+	FastSpeed = 38,
+	Fullbright = false,
+
+	FlowOrder = {
+		"PumpPay", "FuelPickup", "BackRefuel", "PumpDiesel", "PumpGasoline",
+		"PumpExtract", "DessertPickup", "ShrineOffer", "Generator",
+	},
+
+	Keywords = {
+		DessertPickup = { "ขนมไทย", "ขนม", "dessert", "sweet", "thai", "offering", "tray", "snack", "cake" },
+		ShrineOffer   = { "shrine", "altar", "ถวาย", "ศาล", "ไหว้", "ธูป", "spiritbox", "offer" },
+		FuelPickup    = { "jerrycan", "fuelcan", "gascan", "แกลลอน", "แกลอน", "ถังน้ำมัน", "fuel", "can" },
+		BackRefuel    = { "เติมน้ำมันหลังร้าน", "เติมหลังร้าน", "ถังใหญ่", "หลังร้าน", "backpump", "backrefuel", "refuel", "storage", "tank", "reservoir", "rear", "backroom", "back" },
+		FrontLot      = { "front", "หน้าร้าน", "lot", "forecourt", "station", "pumparea" },
+		PumpDiesel    = { "diesel", "ดีเซล", "b7", "เขียว", "greenpump" },
+		PumpGasoline  = { "gasoline", "benzine", "gas95", "gas91", "เบนซิน", "แก๊สโซฮอล์", "e20", "e85", "petrol" },
+		PumpPay       = { "pay", "cashier", "จ่าย", "คิดเงิน", "checkout", "dispense", "register", "customer" },
+		PumpExtract   = { "extract", "suck", "drain", "siphon", "ดูด", "สูบ" },
+		Generator     = { "generator", "breaker", "power", "ปั่นไฟ", "เครื่องปั่น" },
+		ShopOpen      = { "open_shop", "เปิดร้าน", "shutter_open" },
+		ShopClose     = { "close_shop", "ปิดร้าน", "shutter_close" },
+		LightOn       = { "lighton", "lamp_on" },
+		LightOff      = { "lightoff", "lamp_off" },
+		Chant         = { "chant", "pray", "prayer", "สวด", "มนต์" },
+	},
+
+	GhostFolders = { "Anomalies", "Ghosts", "Monsters", "Entities", "Invisible", "Stalkers", "Enemies", "Mimics" },
+	GhostKeywords = { "ghost", "anomaly", "kongkoi", "spirit", "monster", "stalker", "mimic", "invisible", "shadow", "entity", "ผี", "กองกอย", "วิญญาณ", "ล่องหน" },
+	NpcKeywords = { "npc", "customer", "shopkeeper", "vendor", "clerk", "cashier", "ลูกค้า", "พนักงาน" },
+	InvalidShopKeywords = { "fake", "wrong", "anomaly_door", "ผิด", "ปลอม" },
+	IgnoreModelKeywords = { "shop", "store", "pump", "station", "building", "house", "tree", "car", "truck", "sign", "lamp", "light", "map", "terrain", "lobby" },
+}
+
+local StepNames = {
+	{ key = "PumpPay",       label = "1. จ่ายน้ำมันลูกค้า (ไม่ติดสถานะปิดร้าน)" },
+	{ key = "FuelPickup",    label = "2. หยิบแกลลอน (ถือจริง)" },
+	{ key = "BackRefuel",    label = "3. เติมน้ำมันหลังร้าน" },
+	{ key = "PumpDiesel",    label = "4A. ตู้ดีเซล (ถือแกลลอน)" },
+	{ key = "PumpGasoline",  label = "4B. ตู้เบนซิน (ถือแกลลอน)" },
+	{ key = "PumpExtract",   label = "5. ดูดน้ำมัน" },
+	{ key = "DessertPickup", label = "6. หยิบขนม (ถือจริง)" },
+	{ key = "ShrineOffer",   label = "7. ถวายขนมศาล (หน่วง 30 วิ)" },
+	{ key = "Generator",     label = "8. ปั่นไฟ" },
+}
+
+local Styles = {
+	player    = { Tag = "คนจริง",    Fill = Color3.fromRGB(34, 235, 120), Outline = Color3.fromRGB(185, 255, 215), Bg = Color3.fromRGB(12, 54, 28) },
+	ghost     = { Tag = "ผีจริง",    Fill = Color3.fromRGB(255, 48, 72),  Outline = Color3.fromRGB(255, 165, 178), Bg = Color3.fromRGB(72, 12, 22) },
+	invisible = { Tag = "ผีล่องหน", Fill = Color3.fromRGB(196, 72, 255), Outline = Color3.fromRGB(242, 190, 255), Bg = Color3.fromRGB(56, 14, 78) },
+}
+
+local Palette = {
+	BgMain = Color3.fromRGB(9, 12, 22), BgPanel = Color3.fromRGB(16, 20, 35), BgCard = Color3.fromRGB(22, 28, 48),
+	Accent = Color3.fromRGB(112, 142, 255), Accent2 = Color3.fromRGB(45, 216, 164), Pink = Color3.fromRGB(232, 96, 255),
+	Danger = Color3.fromRGB(255, 78, 104), Warn = Color3.fromRGB(255, 204, 88), TextMain = Color3.fromRGB(246, 249, 255),
+	TextMuted = Color3.fromRGB(152, 169, 208), Stroke = Color3.fromRGB(84, 104, 166),
+}
+
+-- ==========================================
+-- 2. HELPERS, FUEL DETECT & CLASSIFIERS
+-- ==========================================
+local function getGuiParent()
+	if typeof(gethui) == "function" then local ok, h = pcall(gethui); if ok and h then return h end end
+	local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+	if ok and cg then
+		local test = pcall(function() local f = Instance.new("Folder"); f.Parent = cg; f:Destroy() end)
+		if test then return cg end
+	end
+	return playerGui
+end
+local guiRoot = getGuiParent()
+
+local function tween(obj, info, props) local tw = TweenService:Create(obj, info, props); tw:Play(); return tw end
+local function springIn(frame, scaleObj, s) frame.Visible = true; scaleObj.Scale = s or 0.84; tween(scaleObj, TweenInfo.new(0.42, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1 }) end
+local function attachAuraGradient(strokeObj)
+	local g = Instance.new("UIGradient", strokeObj)
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Palette.Accent),
+		ColorSequenceKeypoint.new(0.5, Palette.Accent2),
+		ColorSequenceKeypoint.new(1, Palette.Pink),
+	})
+	return g
+end
+
+local beamSweeps = {}
+local function attachBeamSweep(parent, widthRatio, speed, transparency)
+	local beam = Instance.new("Frame")
+	beam.Name = "PrismBeamSweep"
+	beam.Size = UDim2.new(widthRatio or 0.28, 0, 2.4, 0)
+	beam.Position = UDim2.new(-0.45, 0, -0.7, 0)
+	beam.Rotation = 24
+	beam.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	beam.BackgroundTransparency = transparency or 0.84
+	beam.BorderSizePixel = 0
+	beam.ZIndex = 20
+	beam.Parent = parent
+	local grad = Instance.new("UIGradient", beam)
+	grad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.45, 0.35),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.55, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Palette.Accent),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(1, Palette.Accent2),
+	})
+	table.insert(beamSweeps, { frame = beam, speed = speed or 0.42, phase = math.random() })
+	return beam
+end
+
+local sparkles = {}
+local function attachSparkles(parent, count)
+	for i = 1, (count or 8) do
+		local sp = Instance.new("Frame")
+		local sz = math.random(4, 9)
+		sp.Size = UDim2.fromOffset(sz, sz)
+		sp.Position = UDim2.fromScale(math.random(5, 95) / 100, math.random(5, 95) / 100)
+		sp.Rotation = 45
+		sp.BackgroundColor3 = (i % 3 == 0) and Palette.Accent2 or ((i % 2 == 0) and Palette.Pink or Color3.fromRGB(255, 255, 255))
+		sp.BackgroundTransparency = 0.25
+		sp.BorderSizePixel = 0
+		sp.ZIndex = 19
+		sp.Parent = parent
+		local c = Instance.new("UICorner", sp); c.CornerRadius = UDim.new(0, 2)
+		table.insert(sparkles, { frame = sp, freq = 1.6 + math.random() * 2.8, phase = math.random() * math.pi * 2, spin = (math.random() > 0.5 and 1 or -1) * (40 + math.random() * 80) })
+	end
+end
+
+local function matchList(text, list)
+	local lower = string.lower(text or "")
+	for _, kw in ipairs(list) do if string.find(lower, string.lower(kw), 1, true) then return true end end
+	return false
+end
+
+local function scoreMatch(text, list)
+	local lower = string.lower(text or ""); local score = 0
+	for _, kw in ipairs(list) do local k = string.lower(kw); if lower == k then score += 20 elseif string.find(lower, k, 1, true) then score += 8 end end
+	return score
+end
+
+local function findBestPart(inst)
+	if not inst or not inst.Parent or inst == workspace.CurrentCamera then return nil end
+	if inst:IsA("BasePart") then return inst end
+	if inst:IsA("Model") then return inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChild("Head") or inst:FindFirstChild("Torso") or inst:FindFirstChild("UpperTorso") or inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true) end
+	return nil
+end
+
+local function instancePos(inst)
+	if not inst or not inst.Parent then return nil end
+	if inst:IsA("BasePart") then return inst.Position end
+	if inst:IsA("Model") then local r = findBestPart(inst); return r and r.Position or nil end
+	if inst:IsA("Attachment") then return inst.WorldPosition end
+	if inst:IsA("ProximityPrompt") then return instancePos(inst.Parent) end
+	if inst:IsA("BillboardGui") or inst:IsA("SurfaceGui") then return instancePos(inst.Adornee or inst.Parent) end
+	return nil
+end
+
+local function isInvalidAnomalySpot(inst)
+	if not inst then return true end
+	local name = inst.Name .. " " .. (inst.Parent and inst.Parent.Name or "")
+	if matchList(name, Config.InvalidShopKeywords) then return true end
+	if inst:GetAttribute("IsAnomaly") == true or inst:GetAttribute("Corrupted") == true then return true end
+	return false
+end
+
+local function getInvisRatio(model)
+	local total, invis = 0, 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			total += 1
+			if math.max(d.Transparency or 0, d.LocalTransparencyModifier or 0) >= Config.InvisibleThreshold then invis += 1 end
+		end
+	end
+	return total, (total > 0) and (invis / total) or 0
+end
+
+local function classifyGhostEntity(model, inGhostFolder)
+	if not model or not model:IsA("Model") or model == player.Character or model == workspace.CurrentCamera then return nil end
+	if Players:GetPlayerFromCharacter(model) then return nil end
+	if not findBestPart(model) then return nil end
+	local hum = model:FindFirstChildOfClass("Humanoid"); if hum and hum.Health <= 0 then return nil end
+	if model:GetAttribute("IsMimic") == true or model:GetAttribute("Possessed") == true or model:GetAttribute("IsGhost") == true then return "ghost" end
+	local attr = model:GetAttribute("EntityType") or model:GetAttribute("Type") or model:GetAttribute("Role")
+	if typeof(attr) == "string" then
+		local a = string.lower(attr)
+		if a == "player" or a == "human" then return nil end
+		if a == "invisible" or a == "stalker" or a == "hidden" then return "invisible" end
+		if a == "ghost" or a == "anomaly" or a == "monster" or a == "mimic" then return "ghost" end
+	end
+	local totalParts, invisRatio = getInvisRatio(model)
+	local nameMatched = matchList(model.Name, Config.GhostKeywords)
+	if totalParts > 0 and invisRatio >= 0.65 and (inGhostFolder or hum ~= nil or nameMatched) then return "invisible" end
+	if inGhostFolder or nameMatched then return (totalParts > 0 and invisRatio >= 0.85) and "invisible" or "ghost" end
+	if matchList(model.Name, Config.NpcKeywords) and not inGhostFolder then return nil end
+	if matchList(model.Name, Config.IgnoreModelKeywords) and not inGhostFolder then return nil end
+	if Config.ScanNonHumanoidGhosts and (model:FindFirstChildOfClass("AnimationController") or nameMatched) then return (invisRatio >= 0.65) and "invisible" or "ghost" end
+	return nil
+end
+
+local function getRealPlayers()
+	local list = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character and plr.Character.Parent then
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			local root = findBestPart(plr.Character)
+			if root and (not Config.StrictHumanCheck or (hum and hum.Health > 0)) then
+				table.insert(list, { player = plr, model = plr.Character, part = root, name = plr.DisplayName or plr.Name })
+			end
+		end
+	end
+	return list
+end
+
+local function findTool(category)
+	local keywords = (category == "Dessert") and Config.Keywords.DessertPickup or Config.Keywords.FuelPickup
+	for _, bag in ipairs({ player.Character, player:FindFirstChild("Backpack") }) do
+		if bag then
+			for _, item in ipairs(bag:GetChildren()) do
+				if item:IsA("Tool") and matchList(item.Name, keywords) then return item, (bag == player.Character) end
+			end
+		end
+	end
+	return nil, false
+end
+
+local function equipCategoryTool(category)
+	if not Config.AutoEquipInFlow then return nil end
+	local tool, equipped = findTool(category)
+	if not tool then return nil end
+	if not equipped then
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then pcall(function() hum:EquipTool(tool) end); task.wait(0.08) end
+		if tool.Parent ~= char and char then pcall(function() tool.Parent = char end); task.wait(0.05) end
+	end
+	return tool
+end
+
+local function hasDessert() return findTool("Dessert") ~= nil end
+local function hasFuel() return findTool("Fuel") ~= nil end
+
+local function prepareToolForStage(cat)
+	if cat == "ShrineOffer" then equipCategoryTool("Dessert")
+	elseif cat == "BackRefuel" or cat == "FrontLot" or cat == "PumpDiesel" or cat == "PumpGasoline" then
+		if Config.KeepFuelEquippedOnPump then equipCategoryTool("Fuel") end
+	end
+end
+
+-- ==========================================
+-- 3. SCAN, FUEL TYPE DETECT, SHRINE & GAUGE
+-- ==========================================
+local Discovered = { Spots = {}, Prompts = {}, Remotes = {}, AllPrompts = {}, Entities = {}, Customers = {}, GenTargets = {}, PromptSummary = "", FoundList = {} }
+local ghostMemory, lastStageDone, stageFailCount, stageBackoffUntil = {}, {}, {}, {}
+local warpBusy, lastWarpAt, lastGenDone, lastPumpTap, shrineLastOfferAt = false, -999, -999, -999, -999
+local shopOpen, lightsOn, anomalyAlert, pumpLockedGreen = true, true, false, false
+local farmStatus, activeStepKey, nextStepKey, customerScanStatus, guardReason, requestedFuelType = "IDLE", "NONE", "PumpPay", "PAY_ALLOW", "OK", "AUTO"
+local shrineStateText, gaugeStateText, gaugeFillRatio, mistakeCount = "READY", "WAIT", 0, 0
+local fallbackCursor = 1
+
+local function getAncestryText(inst)
+	local parts, cur = {}, inst
+	for _ = 1, 4 do if not cur or cur == workspace then break end; table.insert(parts, cur.Name); cur = cur.Parent end
+	return table.concat(parts, " ")
+end
+
+local function detectCustomerFuelType(anchorPos)
+	local dScore, gScore = 0, 0
+	local function addText(txt)
+		dScore += scoreMatch(txt, Config.Keywords.PumpDiesel)
+		gScore += scoreMatch(txt, Config.Keywords.PumpGasoline)
+	end
+	for _, c in ipairs(Discovered.Customers) do
+		if not anchorPos or (c.pos - anchorPos).Magnitude <= Config.CustomerScanRadius then
+			addText(c.name)
+			for _, d in ipairs(c.model:GetDescendants()) do
+				if d:IsA("TextLabel") or d:IsA("TextButton") then addText(d.Text) end
+			end
+		end
+	end
+	for _, pr in ipairs(Discovered.Prompts.PumpPay or {}) do
+		local p = instancePos(pr)
+		if not anchorPos or (p and (p - anchorPos).Magnitude <= Config.CustomerScanRadius) then
+			addText(getAncestryText(pr) .. " " .. pr.ActionText .. " " .. pr.ObjectText)
+		end
+	end
+	if dScore > gScore and dScore > 0 then return "DIESEL" end
+	if gScore > dScore and gScore > 0 then return "GASOLINE" end
+	return "AUTO"
+end
+
+local function runDiscovery()
+	local spots, bestScore, prompts, remotes, allPrompts = {}, {}, {}, {}, {}
+	local entities, customers, genTargets, summary, foundNames = {}, {}, {}, {}, {}
+	local anomalyFound = false
+	for k in pairs(Config.Keywords) do prompts[k], remotes[k], bestScore[k] = {}, {}, 0 end
+
+	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+		if obj:IsA("RemoteEvent") then for cat, kws in pairs(Config.Keywords) do if matchList(obj.Name, kws) then table.insert(remotes[cat], obj) end end end
+	end
+	for _, folderName in ipairs(Config.GhostFolders) do
+		local folder = workspace:FindFirstChild(folderName)
+		if folder then for _, obj in ipairs(folder:GetDescendants()) do if obj:IsA("Model") and not entities[obj] then local k = classifyGhostEntity(obj, true); if k then entities[obj] = k end end end end
+	end
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("ProximityPrompt") and obj.Enabled then
+			if isInvalidAnomalySpot(obj.Parent) then anomalyFound = true; continue end
+			table.insert(allPrompts, obj)
+			local full = getAncestryText(obj) .. " " .. obj.ActionText .. " " .. obj.ObjectText
+			if #summary < 7 then table.insert(summary, (obj.Parent and obj.Parent.Name or "?") .. ":" .. (obj.ActionText ~= "" and obj.ActionText or "Prompt")) end
+			for cat, kws in pairs(Config.Keywords) do
+				local sc = scoreMatch(full, kws)
+				if sc > 0 then
+					table.insert(prompts[cat], obj)
+					local pos = instancePos(obj)
+					if pos and (sc + 10) > bestScore[cat] then bestScore[cat] = sc + 10; spots[cat] = pos end
+					if cat == "Generator" and obj.Parent then table.insert(genTargets, obj.Parent) end
+				end
+			end
+		elseif obj:IsA("Model") and obj ~= player.Character and not Players:GetPlayerFromCharacter(obj) then
+			local gk = classifyGhostEntity(obj, false)
+			if gk then entities[obj] = gk
+			elseif matchList(obj.Name, Config.NpcKeywords) then
+				local p = instancePos(obj); if p then table.insert(customers, { model = obj, pos = p, name = obj.Name }) end
+			end
+		end
+	end
+
+	if not spots.FrontLot then spots.FrontLot = spots.PumpDiesel or spots.PumpGasoline or spots.PumpPay end
+	if not spots.PumpDiesel then spots.PumpDiesel = spots.FrontLot end
+	if not spots.PumpGasoline then spots.PumpGasoline = spots.FrontLot end
+	for cat in pairs(spots) do table.insert(foundNames, cat) end
+
+	anomalyAlert = anomalyFound
+	Discovered.Spots, Discovered.Prompts, Discovered.Remotes = spots, prompts, remotes
+	Discovered.AllPrompts, Discovered.Entities, Discovered.Customers, Discovered.GenTargets = allPrompts, entities, customers, genTargets
+	Discovered.FoundList = foundNames
+	Discovered.PromptSummary = (#summary > 0) and table.concat(summary, " • ") or "ไม่พบ Prompt"
+	requestedFuelType = detectCustomerFuelType(spots.PumpPay or spots.FrontLot)
+end
+
+local function verifyCustomerBeforePay()
+	local anchor = Discovered.Spots.PumpPay or Discovered.Spots.FrontLot or (findBestPart(player.Character) and findBestPart(player.Character).Position)
+	if not anchor then customerScanStatus = "PAY_ALLOW"; return true, "PAY_ALLOW" end
+	for m, kind in pairs(Discovered.Entities) do
+		if m and m.Parent then
+			local p = instancePos(m)
+			if p and (p - anchor).Magnitude <= Config.CustomerScanRadius then
+				customerScanStatus = "FAKE_GHOST:" .. string.upper(kind); return false, customerScanStatus
+			end
+		end
+	end
+	for _, c in ipairs(Discovered.Customers) do
+		if (c.pos - anchor).Magnitude <= Config.CustomerScanRadius then
+			if c.model:GetAttribute("IsMimic") == true or c.model:GetAttribute("Possessed") == true then
+				customerScanStatus = "MIMIC_CUSTOMER"; return false, customerScanStatus
+			end
+			customerScanStatus = "REAL_CUSTOMER_OK"; return true, "REAL_CUSTOMER_OK"
+		end
+	end
+	if Config.AllowPlayerCustomerFallback then
+		for _, entry in ipairs(getRealPlayers()) do
+			if (entry.part.Position - anchor).Magnitude <= Config.CustomerScanRadius then
+				customerScanStatus = "PLAYER_CUSTOMER_OK"; return true, "PLAYER_CUSTOMER_OK"
+			end
+		end
+	end
+	if Config.ForceShopOpenForPay or Config.AllowSafeEmptyAnchorPay then
+		customerScanStatus = "PAY_ALLOW"; return true, "PAY_ALLOW"
+	end
+	customerScanStatus = "NO_CUSTOMER"; return false, "NO_CUSTOMER"
+end
+
+local function getShrineRemaining()
+	return math.max(0, math.ceil(Config.ShrineOfferCooldown - (os.clock() - shrineLastOfferAt)))
+end
+
+local function canOfferShrine()
+	if not Discovered.Spots.ShrineOffer then return false end
+	local rem = getShrineRemaining()
+	if rem > 0 then shrineStateText = string.format("CD %ds", rem); return false end
+	shrineStateText = "READY"; return true
+end
+
+local function tapKey(keyCode)
+	if VirtualInputManager then
+		pcall(function() VirtualInputManager:SendKeyEvent(true, keyCode, false, game) end)
+		task.wait(0.025)
+		pcall(function() VirtualInputManager:SendKeyEvent(false, keyCode, false, game) end)
+	end
+end
+
+local function triggerPrompt(pr)
+	if not pr or not pr.Parent or not pr.Enabled then return false end
+	if typeof(fireproximityprompt) == "function" then pcall(fireproximityprompt, pr) end
+	pcall(function() pr:InputHoldBegin(); task.wait(0.03); pr:InputHoldEnd() end)
+	return true
+end
+
+local function interactStage(cat)
+	prepareToolForStage(cat)
+	local root = findBestPart(player.Character); if not root then return false end
+	local fired = false
+	for _, pr in ipairs(Discovered.Prompts[cat] or {}) do
+		local pos = instancePos(pr)
+		if pos and (pos - root.Position).Magnitude <= (pr.MaxActivationDistance + Config.InteractRange) then
+			for _ = 1, Config.InteractRetries do if triggerPrompt(pr) then fired = true end; task.wait(0.04) end
+		end
+	end
+	if not fired then
+		for _, rem in ipairs(Discovered.Remotes[cat] or {}) do pcall(function() rem:FireServer() end); fired = true end
+	end
+	tapKey(Enum.KeyCode.E)
+	return fired
+end
+
+local function recordStageMistake(cat)
+	mistakeCount += 1
+	stageFailCount[cat] = (stageFailCount[cat] or 0) + 1
+	if stageFailCount[cat] >= Config.WarpMaxRetries then
+		stageBackoffUntil[cat] = os.clock() + Config.StageFailBackoff
+		stageFailCount[cat] = 0
+	end
+end
+
+local function verifyAndWarpStage(cat, manual)
+	if Config.StrictPlaceCheck and game.PlaceId ~= Config.TargetPlaceId then guardReason = "WRONG_PLACE"; return false end
+	if warpBusy then guardReason = "WARP_BUSY"; return false end
+	if not manual and (os.clock() - lastWarpAt) < Config.WarpGlobalLock then guardReason = "WARP_LOCK"; return false end
+	local backoff = stageBackoffUntil[cat]
+	if not manual and backoff and os.clock() < backoff then guardReason = "BACKOFF:" .. cat; return false end
+	if cat == "PumpPay" and not manual then
+		local okPay, reason = verifyCustomerBeforePay()
+		if not okPay then farmStatus = "BLOCK_PAY:" .. reason; guardReason = reason; return false end
+	end
+
+	warpBusy = true
+	activeStepKey = cat
+	local ok = false
+	pcall(function()
+		if Config.RescanBeforeEachStage or not Discovered.Spots[cat] then runDiscovery() end
+		prepareToolForStage(cat)
+		local pos = Discovered.Spots[cat]
+		if typeof(pos) ~= "Vector3" then farmStatus = "MISS:" .. cat; guardReason = "NO_SPOT"; recordStageMistake(cat); return end
+		local char, root = player.Character, findBestPart(player.Character); if not root then return end
+		local cf = CFrame.new(pos + Vector3.new(0, Config.WarpHeightOffset, 0))
+		if char and char.PrimaryPart then char:PivotTo(cf) else root.CFrame = cf end
+		task.wait(Config.TurboMode and Config.WarpSettleDelay or 0.35)
+		prepareToolForStage(cat)
+		local newRoot = findBestPart(player.Character)
+		if not newRoot or (newRoot.Position - pos).Magnitude > (Config.WarpArriveTolerance + Config.WarpHeightOffset + 16) then
+			farmStatus = "DRIFT:" .. cat; guardReason = "DRIFT"; recordStageMistake(cat); return
+		end
+		if manual or Config.AutoInteractAfterWarp then interactStage(cat) end
+		lastWarpAt = os.clock(); lastStageDone[cat] = os.clock(); stageFailCount[cat] = 0
+		if cat == "Generator" then lastGenDone = os.clock() end
+		if cat == "ShrineOffer" then shrineLastOfferAt = os.clock(); shrineStateText = string.format("CD %ds", math.ceil(Config.ShrineOfferCooldown)) end
+		guardReason = "OK"; farmStatus = "DONE:" .. cat; ok = true
+	end)
+	warpBusy = false
+	return ok
+end
+
+local function detectPumpGauge()
+	local ratio, isGreen, isYellow, found = nil, false, false, false
+	pcall(function()
+		for _, d in ipairs(playerGui:GetDescendants()) do
+			if d:IsA("Frame") or d:IsA("ImageLabel") then
+				local n = string.lower(d.Name)
+				if string.find(n, "bar", 1, true) or string.find(n, "fill", 1, true) or string.find(n, "meter", 1, true) or string.find(n, "gauge", 1, true) then
+					local s = d.Size; local r = (s.X.Scale > 0.02 and s.X.Scale <= 1.2) and s.X.Scale or nil
+					if r then ratio = r; found = true end
+					local col = d.ImageColor3 or d.BackgroundColor3
+					if col.G > 0.65 and col.R < 0.45 then isGreen = true; found = true end
+					if col.R > 0.75 and col.G > 0.65 and col.B < 0.35 then isYellow = true; found = true end
+				end
+			end
+		end
+	end)
+	return found, ratio, isGreen, isYellow
+end
+
+local function stepAutoPumpGauge()
+	if not Config.AutoPumpGauge then return end
+	local found, ratio, isGreen, isYellow = detectPumpGauge()
+	if not found then gaugeStateText = "IDLE"; return end
+	if ratio then gaugeFillRatio = math.clamp(ratio, 0, 1) end
+	if isGreen or (ratio and ratio >= Config.PumpGreenMin and ratio <= Config.PumpGreenMax) then
+		pumpLockedGreen = true; gaugeStateText = "GREEN LOCK (STOP)"; return
+	end
+	pumpLockedGreen = false
+	if isYellow or (ratio and ratio >= Config.PumpYellowLimit) then
+		gaugeStateText = "YELLOW LIMIT (HOLD)"; return
+	end
+	if ratio and ratio >= Config.PumpHardStopLimit then
+		gaugeStateText = "OVER LIMIT (STOP)"; return
+	end
+	if (os.clock() - lastPumpTap) >= Config.PumpTapCooldown then
+		lastPumpTap = os.clock(); gaugeStateText = "PUMPING"
+		if Config.PumpUseE then tapKey(Enum.KeyCode.E) end
+		if Config.PumpUseSpace then tapKey(Enum.KeyCode.Space) end
+	end
+end
+
+-- ==========================================
+-- 4. PRISM UI + SPINNING RADAR + SIDE HUD
+-- ==========================================
+local oldGui = guiRoot:FindFirstChild("PumpLotOmegaRestoredUI"); if oldGui then oldGui:Destroy() end
+local gui = Instance.new("ScreenGui"); gui.Name = "PumpLotOmegaRestoredUI"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.Parent = guiRoot
+local function round(o, r) local c = Instance.new("UICorner", o); c.CornerRadius = UDim.new(0, r); return c end
+local function stroke(o, col, th, tr) local s = Instance.new("UIStroke", o); s.Color = col or Palette.Stroke; s.Thickness = th or 1.2; s.Transparency = tr or 0.45; return s end
+local function makeKeyCap(parent, text)
+	local cap = Instance.new("Frame", parent); cap.Size = UDim2.fromOffset(60, 22); cap.BackgroundColor3 = Color3.fromRGB(34, 41, 64); round(cap, 11); stroke(cap, Palette.Accent, 1, 0.35)
+	local lbl = Instance.new("TextLabel", cap); lbl.Size = UDim2.fromScale(1, 1); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Color3.fromRGB(214, 228, 255); lbl.Font = Enum.Font.GothamBlack; lbl.TextSize = 10
+	return cap
+end
+
+local isUnlocked = (not Config.RequireKey) or (getgenv and getgenv().__PUMP_LOT_KEY_VERIFIED == true)
+
+-- Floating Toggle Pill + Beam
+local pill = Instance.new("TextButton", gui); pill.Size = UDim2.fromOffset(194, 44); pill.Position = UDim2.fromOffset(18, 18); pill.BackgroundColor3 = Palette.BgPanel; pill.TextColor3 = Palette.TextMain; pill.Font = Enum.Font.GothamBlack; pill.TextSize = 12; pill.Text = isUnlocked and "✦ HIDE HUB • RSHIFT" or "✦ KEY GATE • LOCKED"; pill.Active = true; pill.ClipsDescendants = true; round(pill, 22)
+local pillGrad = attachAuraGradient(stroke(pill, Palette.Accent, 1.6, 0.12))
+attachBeamSweep(pill, 0.45, 0.55, 0.72)
+
+-- Side Status Ticker (แจ้งข้างจอฝั่งขวา)
+local sideHud = Instance.new("Frame", gui); sideHud.Size = UDim2.fromOffset(252, 236); sideHud.Position = UDim2.new(1, -270, 0.5, -118); sideHud.BackgroundColor3 = Palette.BgMain; sideHud.BackgroundTransparency = 0.08; sideHud.Visible = isUnlocked; sideHud.ClipsDescendants = true; round(sideHud, 16)
+local sideGrad = attachAuraGradient(stroke(sideHud, Palette.Accent2, 1.8, 0.12))
+attachBeamSweep(sideHud, 0.36, 0.36, 0.84)
+attachSparkles(sideHud, 6)
+
+local radarRing = Instance.new("Frame", sideHud); radarRing.Size = UDim2.fromOffset(28, 28); radarRing.Position = UDim2.fromOffset(12, 12); radarRing.BackgroundTransparency = 1
+local radarStroke = stroke(radarRing, Palette.Accent2, 2.2, 0.08); round(radarRing, 14)
+local radarGrad = Instance.new("UIGradient", radarStroke); radarGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Palette.Accent2), ColorSequenceKeypoint.new(0.6, Palette.Pink), ColorSequenceKeypoint.new(1, Color3.fromRGB(0,0,0)) })
+local radarDot = Instance.new("Frame", radarRing); radarDot.Size = UDim2.fromOffset(6, 6); radarDot.Position = UDim2.new(0.5, -3, 0.5, -3); radarDot.BackgroundColor3 = Palette.Accent2; round(radarDot, 3)
+
+local sideTitle = Instance.new("TextLabel", sideHud); sideTitle.Size = UDim2.new(1, -54, 0, 28); sideTitle.Position = UDim2.fromOffset(48, 12); sideTitle.BackgroundTransparency = 1; sideTitle.Text = "LIVE STATUS  •  แจ้งข้างจอ"; sideTitle.TextColor3 = Palette.TextMain; sideTitle.Font = Enum.Font.GothamBlack; sideTitle.TextSize = 12; sideTitle.TextXAlignment = Enum.TextXAlignment.Left
+local sideBody = Instance.new("TextLabel", sideHud); sideBody.Size = UDim2.new(1, -24, 1, -52); sideBody.Position = UDim2.fromOffset(12, 46); sideBody.BackgroundTransparency = 1; sideBody.TextColor3 = Palette.TextMain; sideBody.Font = Enum.Font.Code; sideBody.TextSize = 11; sideBody.TextXAlignment = Enum.TextXAlignment.Left; sideBody.TextYAlignment = Enum.TextYAlignment.Top; sideBody.TextWrapped = true
+
+-- Pump Gauge HUD
+local gaugeHud = Instance.new("Frame", gui); gaugeHud.Size = UDim2.fromOffset(330, 56); gaugeHud.Position = UDim2.new(0.5, -165, 1, -80); gaugeHud.BackgroundColor3 = Palette.BgPanel; gaugeHud.Visible = isUnlocked; gaugeHud.ClipsDescendants = true; round(gaugeHud, 15)
+local gaugeStroke = stroke(gaugeHud, Palette.Accent2, 1.7, 0.15)
+attachBeamSweep(gaugeHud, 0.32, 0.45, 0.85)
+local gaugeLbl = Instance.new("TextLabel", gaugeHud); gaugeLbl.Size = UDim2.new(1, -16, 0, 18); gaugeLbl.Position = UDim2.fromOffset(10, 5); gaugeLbl.BackgroundTransparency = 1; gaugeLbl.Text = "PUMP GAUGE: WAIT"; gaugeLbl.TextColor3 = Palette.TextMain; gaugeLbl.Font = Enum.Font.GothamBlack; gaugeLbl.TextSize = 11; gaugeLbl.TextXAlignment = Enum.TextXAlignment.Left
+local gaugeTrack = Instance.new("Frame", gaugeHud); gaugeTrack.Size = UDim2.new(1, -20, 0, 16); gaugeTrack.Position = UDim2.fromOffset(10, 30); gaugeTrack.BackgroundColor3 = Palette.BgCard; round(gaugeTrack, 8)
+local gaugeFill = Instance.new("Frame", gaugeTrack); gaugeFill.Size = UDim2.new(0, 0, 1, 0); gaugeFill.BackgroundColor3 = Palette.Accent2; round(gaugeFill, 8)
+local yellowMark = Instance.new("Frame", gaugeTrack); yellowMark.Size = UDim2.new(0, 3, 1, 0); yellowMark.Position = UDim2.new(Config.PumpYellowLimit, 0, 0, 0); yellowMark.BackgroundColor3 = Palette.Warn
+
+-- Key Gate Modal
+local keyModal = Instance.new("Frame", gui); keyModal.Size = UDim2.fromOffset(448, 280); keyModal.Position = UDim2.new(0.5, -224, 0.5, -140); keyModal.BackgroundColor3 = Palette.BgMain; keyModal.Visible = not isUnlocked; keyModal.Active = true; keyModal.ClipsDescendants = true; round(keyModal, 22)
+local keyGrad = attachAuraGradient(stroke(keyModal, Palette.Accent, 1.9, 0.08)); local keyScale = Instance.new("UIScale", keyModal); keyScale.Scale = 1
+attachBeamSweep(keyModal, 0.34, 0.38, 0.82); attachSparkles(keyModal, 8)
+local kTitle = Instance.new("TextLabel", keyModal); kTitle.Size = UDim2.new(1, -32, 0, 28); kTitle.Position = UDim2.fromOffset(16, 18); kTitle.BackgroundTransparency = 1; kTitle.Text = "KEY VERIFICATION  •  PRISM OMEGA"; kTitle.TextColor3 = Palette.TextMain; kTitle.Font = Enum.Font.GothamBlack; kTitle.TextSize = 16; kTitle.TextXAlignment = Enum.TextXAlignment.Left
+local kSub = Instance.new("TextLabel", keyModal); kSub.Size = UDim2.new(1, -32, 0, 20); kSub.Position = UDim2.fromOffset(16, 46); kSub.BackgroundTransparency = 1; kSub.Text = Config.KeyHint; kSub.TextColor3 = Palette.TextMuted; kSub.Font = Enum.Font.GothamMedium; kSub.TextSize = 11; kSub.TextXAlignment = Enum.TextXAlignment.Left
+local keyBox = Instance.new("TextBox", keyModal); keyBox.Size = UDim2.new(1, -32, 0, 46); keyBox.Position = UDim2.fromOffset(16, 82); keyBox.BackgroundColor3 = Palette.BgCard; keyBox.TextColor3 = Palette.TextMain; keyBox.PlaceholderText = "ใส่คีย์ที่นี่ เช่น PUMP-VIP-2026"; keyBox.Font = Enum.Font.GothamBold; keyBox.TextSize = 13; keyBox.ClearTextOnFocus = false; round(keyBox, 12)
+local kStatus = Instance.new("TextLabel", keyModal); kStatus.Size = UDim2.new(1, -32, 0, 24); kStatus.Position = UDim2.fromOffset(16, 134); kStatus.BackgroundTransparency = 1; kStatus.Text = "กรุณาใส่คีย์แล้วกดตรวจสอบเพื่อเปิดสคริปต์"; kStatus.TextColor3 = Palette.Warn; kStatus.Font = Enum.Font.GothamBold; kStatus.TextSize = 11; kStatus.TextXAlignment = Enum.TextXAlignment.Left
+local verifyBtn = Instance.new("TextButton", keyModal); verifyBtn.Size = UDim2.new(0.62, -20, 0, 44); verifyBtn.Position = UDim2.fromOffset(16, 170); verifyBtn.BackgroundColor3 = Palette.Accent; verifyBtn.TextColor3 = Palette.TextMain; verifyBtn.Font = Enum.Font.GothamBlack; verifyBtn.TextSize = 13; verifyBtn.Text = "ตรวจสอบคีย์"; round(verifyBtn, 12)
+local demoBtn = Instance.new("TextButton", keyModal); demoBtn.Size = UDim2.new(0.38, -16, 0, 44); demoBtn.Position = UDim2.fromOffset(0.62 * 448 + 4, 170); demoBtn.BackgroundColor3 = Palette.BgCard; demoBtn.TextColor3 = Palette.Accent2; demoBtn.Font = Enum.Font.GothamBold; demoBtn.TextSize = 12; demoBtn.Text = "ใช้คีย์ทดลอง"; round(demoBtn, 12); stroke(demoBtn, Palette.Accent2, 1.2, 0.35)
+local progTrack = Instance.new("Frame", keyModal); progTrack.Size = UDim2.new(1, -32, 0, 8); progTrack.Position = UDim2.fromOffset(16, 234); progTrack.BackgroundColor3 = Palette.BgCard; round(progTrack, 4)
+local progFill = Instance.new("Frame", progTrack); progFill.Size = UDim2.new(0, 0, 1, 0); progFill.BackgroundColor3 = Palette.Accent2; round(progFill, 4)
+
+-- Main Window
+local win = Instance.new("Frame", gui); win.Size = UDim2.fromOffset(796, 544); win.Position = UDim2.new(0.5, -398, 0.5, -272); win.BackgroundColor3 = Palette.BgMain; win.Visible = isUnlocked; win.Active = true; win.ClipsDescendants = true; round(win, 20)
+local winGrad = attachAuraGradient(stroke(win, Palette.Accent, 2.0, 0.08)); local winScale = Instance.new("UIScale", win); winScale.Scale = 1
+attachBeamSweep(win, 0.24, 0.28, 0.88)
+attachSparkles(win, 14)
+
+local function setWindowOpen(open)
+	if not isUnlocked then springIn(keyModal, keyScale, 0.86); return end
+	if open then springIn(win, winScale, 0.88); pill.Text = "✦ HIDE HUB • RSHIFT"
+	else local tw = tween(winScale, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = 0.86 }); pill.Text = "✦ OPEN HUB • RSHIFT"; tw.Completed:Connect(function() win.Visible = false end) end
+end
+
+demoBtn.MouseButton1Click:Connect(function() keyBox.Text = Config.ValidKeys[1] end)
+
+local verifying = false
+verifyBtn.MouseButton1Click:Connect(function()
+	if verifying then return end; verifying = true
+	local clean = string.upper(string.gsub(tostring(keyBox.Text or ""), "%s+", ""))
+	local ok = false
+	for _, k in ipairs(Config.ValidKeys) do if clean == string.upper(k) then ok = true; break end end
+	if ok then
+		isUnlocked = true; gaugeHud.Visible = true; sideHud.Visible = true; if getgenv then getgenv().__PUMP_LOT_KEY_VERIFIED = true end
+		kStatus.Text = "คีย์ถูกต้อง! กำลังเปิดสคริปต์..."; kStatus.TextColor3 = Palette.Accent2
+		tween(progFill, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) })
+		task.wait(0.5)
+		local tw = tween(keyScale, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = 0.82 })
+		tw.Completed:Connect(function() keyModal.Visible = false; setWindowOpen(true); verifying = false end)
+	else
+		kStatus.Text = "คีย์ไม่ถูกต้อง ลองใหม่อีกครั้ง"; kStatus.TextColor3 = Palette.Danger
+		tween(progFill, TweenInfo.new(0.2), { Size = UDim2.new(0.25, 0, 1, 0), BackgroundColor3 = Palette.Danger })
+		task.wait(0.35); tween(progFill, TweenInfo.new(0.35), { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Palette.Accent2 }); verifying = false
+	end
+end)
+
+local header = Instance.new("Frame", win); header.Size = UDim2.new(1, 0, 0, 64); header.BackgroundColor3 = Palette.BgPanel; header.ClipsDescendants = true; round(header, 20)
+attachBeamSweep(header, 0.35, 0.5, 0.82)
+local spinner = Instance.new("Frame", header); spinner.Size = UDim2.fromOffset(36, 36); spinner.Position = UDim2.fromOffset(14, 14); spinner.BackgroundTransparency = 1
+local spStroke = stroke(spinner, Palette.Accent2, 2.5, 0.05); round(spinner, 18)
+local spGrad = Instance.new("UIGradient", spStroke); spGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Palette.Accent2), ColorSequenceKeypoint.new(0.5, Palette.Pink), ColorSequenceKeypoint.new(1, Color3.fromRGB(0,0,0)) })
+
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = true; dragStart = inp.Position; startPos = win.Position end end)
+UserInputService.InputChanged:Connect(function(inp) if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then local d = inp.Position - dragStart; tween(win, TweenInfo.new(0.08, Enum.EasingStyle.Quint), { Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y) }) end end)
+UserInputService.InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = false end end)
+
+local titleLbl = Instance.new("TextLabel", header); titleLbl.Size = UDim2.new(1, -270, 0, 26); titleLbl.Position = UDim2.fromOffset(58, 9); titleLbl.BackgroundTransparency = 1; titleLbl.Text = "PUMP LOT ANOMALY  |  PRISM OMEGA"; titleLbl.TextColor3 = Palette.TextMain; titleLbl.Font = Enum.Font.GothamBlack; titleLbl.TextSize = 17; titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+local subLbl = Instance.new("TextLabel", header); subLbl.Size = UDim2.new(1, -270, 0, 18); subLbl.Position = UDim2.fromOffset(58, 35); subLbl.BackgroundTransparency = 1; subLbl.Text = "OPEN Shop • Fuel Detect • Gauge Guard • Beam & Side HUD"; subLbl.TextColor3 = Palette.TextMuted; subLbl.Font = Enum.Font.GothamMedium; subLbl.TextSize = 11; subLbl.TextXAlignment = Enum.TextXAlignment.Left
+local keyRow = Instance.new("Frame", header); keyRow.Size = UDim2.fromOffset(132, 26); keyRow.Position = UDim2.new(1, -220, 0.5, -13); keyRow.BackgroundTransparency = 1; local kL = Instance.new("UIListLayout", keyRow); kL.FillDirection = Enum.FillDirection.Horizontal; kL.Padding = UDim.new(0, 6); kL.VerticalAlignment = Enum.VerticalAlignment.Center; makeKeyCap(keyRow, "F:FARM"); makeKeyCap(keyRow, "H:PUMP")
+local minBtn = Instance.new("TextButton", header); minBtn.Size = UDim2.fromOffset(34, 32); minBtn.Position = UDim2.new(1, -82, 0.5, -16); minBtn.BackgroundColor3 = Palette.BgCard; minBtn.Text = "—"; minBtn.TextColor3 = Palette.TextMain; minBtn.Font = Enum.Font.GothamBold; minBtn.TextSize = 14; round(minBtn, 10); stroke(minBtn, Palette.Stroke, 1, 0.4)
+local closeBtn = Instance.new("TextButton", header); closeBtn.Size = UDim2.fromOffset(34, 32); closeBtn.Position = UDim2.new(1, -42, 0.5, -16); closeBtn.BackgroundColor3 = Palette.Danger; closeBtn.Text = "✕"; closeBtn.TextColor3 = Palette.TextMain; closeBtn.Font = Enum.Font.GothamBold; closeBtn.TextSize = 14; round(closeBtn, 10)
+
+local body = Instance.new("Frame", win); body.Size = UDim2.new(1, 0, 1, -64); body.Position = UDim2.fromOffset(0, 64); body.BackgroundTransparency = 1; body.ClipsDescendants = true
+local side = Instance.new("Frame", body); side.Size = UDim2.fromOffset(204, 462); side.Position = UDim2.fromOffset(12, 10); side.BackgroundColor3 = Palette.BgPanel; round(side, 14); stroke(side, Palette.Stroke, 1, 0.55)
+local profileCard = Instance.new("Frame", side); profileCard.Size = UDim2.new(1, -16, 0, 74); profileCard.Position = UDim2.fromOffset(8, 8); profileCard.BackgroundColor3 = Palette.BgCard; round(profileCard, 12); stroke(profileCard, Palette.Accent, 1, 0.45)
+local avatarImg = Instance.new("ImageLabel", profileCard); avatarImg.Size = UDim2.fromOffset(52, 52); avatarImg.Position = UDim2.fromOffset(10, 11); avatarImg.BackgroundColor3 = Color3.fromRGB(35, 42, 62); round(avatarImg, 26); stroke(avatarImg, Palette.Accent2, 1.4, 0.2); pcall(function() avatarImg.Image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+local pNameLbl = Instance.new("TextLabel", profileCard); pNameLbl.Size = UDim2.new(1, -74, 0, 20); pNameLbl.Position = UDim2.fromOffset(70, 13); pNameLbl.BackgroundTransparency = 1; pNameLbl.Text = player.DisplayName; pNameLbl.TextColor3 = Palette.TextMain; pNameLbl.Font = Enum.Font.GothamBlack; pNameLbl.TextSize = 13; pNameLbl.TextXAlignment = Enum.TextXAlignment.Left; pNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+local pMetaLbl = Instance.new("TextLabel", profileCard); pMetaLbl.Size = UDim2.new(1, -74, 0, 30); pMetaLbl.Position = UDim2.fromOffset(70, 33); pMetaLbl.BackgroundTransparency = 1; pMetaLbl.Text = string.format("@%s\nID: %d", player.Name, player.UserId); pMetaLbl.TextColor3 = Palette.TextMuted; pMetaLbl.Font = Enum.Font.Gotham; pMetaLbl.TextSize = 10; pMetaLbl.TextXAlignment = Enum.TextXAlignment.Left
+local navHolder = Instance.new("Frame", side); navHolder.Size = UDim2.new(1, -16, 1, -96); navHolder.Position = UDim2.fromOffset(8, 90); navHolder.BackgroundTransparency = 1; local navL = Instance.new("UIListLayout", navHolder); navL.Padding = UDim.new(0, 7)
+
+local statsGrid = Instance.new("Frame", body); statsGrid.Size = UDim2.new(1, -238, 0, 56); statsGrid.Position = UDim2.fromOffset(226, 10); statsGrid.BackgroundTransparency = 1; local sGrid = Instance.new("UIGridLayout", statsGrid); sGrid.CellSize = UDim2.new(0.2, -6, 1, 0); sGrid.CellPadding = UDim2.fromOffset(7, 0)
+local function makeStatTile(t, col)
+	local f = Instance.new("Frame", statsGrid); f.BackgroundColor3 = Palette.BgCard; round(f, 11); stroke(f, col, 1, 0.45)
+	local tLbl = Instance.new("TextLabel", f); tLbl.Size = UDim2.new(1, -8, 0, 18); tLbl.Position = UDim2.fromOffset(4, 5); tLbl.BackgroundTransparency = 1; tLbl.Text = t; tLbl.TextColor3 = Palette.TextMuted; tLbl.Font = Enum.Font.GothamBold; tLbl.TextSize = 10
+	local vLbl = Instance.new("TextLabel", f); vLbl.Size = UDim2.new(1, -8, 0, 26); vLbl.Position = UDim2.fromOffset(4, 23); vLbl.BackgroundTransparency = 1; vLbl.Text = "0"; vLbl.TextColor3 = col; vLbl.Font = Enum.Font.GothamBlack; vLbl.TextSize = 15
+	return vLbl
+end
+local statHumans = makeStatTile("คนจริง", Palette.Accent2); local statGhosts = makeStatTile("ผีจริง", Palette.Danger); local statInvis = makeStatTile("ล่องหน", Palette.Pink); local statFPS = makeStatTile("FPS", Palette.Accent); local statPing = makeStatTile("PING", Palette.Warn)
+
+local bannerLbl = Instance.new("TextLabel", body); bannerLbl.Size = UDim2.new(1, -238, 0, 42); bannerLbl.Position = UDim2.fromOffset(226, 74); bannerLbl.BackgroundColor3 = Palette.BgCard; bannerLbl.TextColor3 = Palette.Accent2; bannerLbl.Font = Enum.Font.GothamBold; bannerLbl.TextSize = 11; bannerLbl.TextWrapped = true; round(bannerLbl, 10); stroke(bannerLbl, Palette.Stroke, 1, 0.55)
+local pageHolder = Instance.new("Frame", body); pageHolder.Size = UDim2.new(1, -238, 1, -134); pageHolder.Position = UDim2.fromOffset(226, 124); pageHolder.BackgroundTransparency = 1; pageHolder.ClipsDescendants = true
+
+local pages, navBtns = {}, {}
+local function addTab(label, badge)
+	local page = Instance.new("ScrollingFrame", pageHolder); page.Size = UDim2.fromScale(1, 1); page.BackgroundTransparency = 1; page.ScrollBarThickness = 4; page.ScrollBarImageColor3 = Palette.Accent; page.AutomaticCanvasSize = Enum.AutomaticSize.Y; page.CanvasSize = UDim2.fromOffset(0, 0); page.Visible = false; Instance.new("UIListLayout", page).Padding = UDim.new(0, 8)
+	local btn = Instance.new("TextButton", navHolder); btn.Size = UDim2.new(1, 0, 0, 42); btn.BackgroundColor3 = Palette.BgCard; btn.TextColor3 = Palette.TextMuted; btn.Font = Enum.Font.GothamBold; btn.TextSize = 12; btn.Text = "  " .. label; btn.TextXAlignment = Enum.TextXAlignment.Left; round(btn, 11)
+	if badge then makeKeyCap(btn, badge).Position = UDim2.new(1, -68, 0.5, -11) end
+	table.insert(pages, page); table.insert(navBtns, btn)
+	btn.MouseButton1Click:Connect(function()
+		for i, p in ipairs(pages) do
+			local a = (p == page)
+			if a then p.Visible = true; p.Position = UDim2.fromOffset(18, 0); tween(p, TweenInfo.new(0.24, Enum.EasingStyle.Quint), { Position = UDim2.fromOffset(0, 0) }) else p.Visible = false end
+			tween(navBtns[i], TweenInfo.new(0.20, Enum.EasingStyle.Quint), { BackgroundColor3 = a and Palette.Accent or Palette.BgCard, TextColor3 = a and Palette.TextMain or Palette.TextMuted })
+		end
+	end)
+	return page
+end
+
+local function addToggle(parent, text, keyBadge, getter, setter)
+	local row = Instance.new("Frame", parent); row.Size = UDim2.new(1, -6, 0, 46); row.BackgroundColor3 = Palette.BgCard; round(row, 12); stroke(row, Palette.Stroke, 1, 0.65)
+	local lbl = Instance.new("TextLabel", row); lbl.Size = UDim2.new(1, -165, 1, 0); lbl.Position = UDim2.fromOffset(14, 0); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Palette.TextMain; lbl.Font = Enum.Font.GothamMedium; lbl.TextSize = 12; lbl.TextXAlignment = Enum.TextXAlignment.Left
+	if keyBadge then makeKeyCap(row, keyBadge).Position = UDim2.new(1, -156, 0.5, -11) end
+	local pillBtn = Instance.new("TextButton", row); pillBtn.Size = UDim2.fromOffset(74, 28); pillBtn.Position = UDim2.new(1, -86, 0.5, -14); pillBtn.Font = Enum.Font.GothamBlack; pillBtn.TextSize = 11; pillBtn.TextColor3 = Palette.TextMain; round(pillBtn, 14)
+	local function sync() local on = getter(); pillBtn.Text = on and "ON" or "OFF"; tween(pillBtn, TweenInfo.new(0.20, Enum.EasingStyle.Quint), { BackgroundColor3 = on and Palette.Accent2 or Color3.fromRGB(54, 62, 86) }) end
+	sync(); pillBtn.MouseButton1Click:Connect(function() setter(not getter()); sync() end)
+end
+
+local pFlow = addTab("ลูปฟาร์ม", "F"); local pPump = addTab("เกจน้ำมัน", "H"); local pWarp = addTab("วาร์ปแยกตู้"); local pESP = addTab("ESP & ออร่า"); local pInfo = addTab("โปรไฟล์/ค่า")
+pages[1].Visible = true; navBtns[1].BackgroundColor3 = Palette.Accent; navBtns[1].TextColor3 = Palette.TextMain
+
+addToggle(pFlow, "AUTO FLOW (จ่ายลูกค้าปกติ + ถือของ)", "F", function() return Config.AutoFarm end, function(v) Config.AutoFarm = v end)
+addToggle(pFlow, "แจ้งสถานะข้างจอ (Side HUD)", nil, function() return sideHud.Visible end, function(v) sideHud.Visible = v end)
+addToggle(pFlow, "ไม่ให้สถานะปิดร้านบล็อกการจ่าย", nil, function() return Config.ForceShopOpenForPay end, function(v) Config.ForceShopOpenForPay = v end)
+addToggle(pFlow, "บังคับถือขนม/แกลลอนอัตโนมัติ", nil, function() return Config.AutoEquipInFlow end, function(v) Config.AutoEquipInFlow = v end)
+addToggle(pFlow, "ถือแกลลอนค้างไว้ตอนเติมน้ำมัน", nil, function() return Config.KeepFuelEquippedOnPump end, function(v) Config.KeepFuelEquippedOnPump = v end)
+addToggle(pFlow, "คุมเปิด-ปิดร้าน (ปิดไว้กันจำสับสน)", nil, function() return Config.AutoShopControl end, function(v) Config.AutoShopControl = v end)
+addToggle(pFlow, "ทะลุกำแพงตอนฟาร์ม", nil, function() return Config.NoClipOnFarm end, function(v) Config.NoClipOnFarm = v end)
+addToggle(pFlow, "วิ่งไว (38)", nil, function() return Config.WalkSpeed > 16 end, function(v) Config.WalkSpeed = v and Config.FastSpeed or 16 end)
+addToggle(pFlow, "ไฟเต็มแมพ", nil, function() return Config.Fullbright end, function(v) Config.Fullbright = v; Lighting.Brightness = v and 2.6 or 1; Lighting.ClockTime = v and 14 or 12; Lighting.GlobalShadows = not v end)
+
+local fuelBtn = Instance.new("TextButton", pFlow); fuelBtn.Size = UDim2.new(1, -6, 0, 42); fuelBtn.BackgroundColor3 = Palette.Accent; fuelBtn.TextColor3 = Palette.TextMain; fuelBtn.Font = Enum.Font.GothamBlack; fuelBtn.TextSize = 12; round(fuelBtn, 12)
+local modes = { "AUTO", "DIESEL", "GASOLINE" }
+local function syncFuel() fuelBtn.Text = "โหมดแยกชนิดน้ำมัน: " .. Config.FuelPriority end; syncFuel()
+fuelBtn.MouseButton1Click:Connect(function() local i = table.find(modes, Config.FuelPriority) or 1; Config.FuelPriority = modes[(i % #modes) + 1]; syncFuel() end)
+
+local pipeCard = Instance.new("Frame", pFlow); pipeCard.Size = UDim2.new(1, -6, 0, 232); pipeCard.BackgroundColor3 = Palette.BgCard; round(pipeCard, 12); stroke(pipeCard, Palette.Stroke, 1, 0.55)
+local pipeTitle = Instance.new("TextLabel", pipeCard); pipeTitle.Size = UDim2.new(1, -16, 0, 22); pipeTitle.Position = UDim2.fromOffset(8, 4); pipeTitle.BackgroundTransparency = 1; pipeTitle.Text = "สถานะขั้นตอนชัดเจน (SHOP_STATE: OPEN • SHRINE 30S)"; pipeTitle.TextColor3 = Palette.Accent2; pipeTitle.Font = Enum.Font.GothamBlack; pipeTitle.TextSize = 11; pipeTitle.TextXAlignment = Enum.TextXAlignment.Left
+local pipeBody = Instance.new("TextLabel", pipeCard); pipeBody.Size = UDim2.new(1, -16, 1, -28); pipeBody.Position = UDim2.fromOffset(8, 26); pipeBody.BackgroundTransparency = 1; pipeBody.TextColor3 = Palette.TextMain; pipeBody.Font = Enum.Font.Code; pipeBody.TextSize = 11; pipeBody.TextXAlignment = Enum.TextXAlignment.Left; pipeBody.TextYAlignment = Enum.TextYAlignment.Top; pipeBody.TextWrapped = true
+
+addToggle(pPump, "AUTO PUMP GAUGE (เขียวหยุด/ไม่เลยเหลือง)", "H", function() return Config.AutoPumpGauge end, function(v) Config.AutoPumpGauge = v end)
+addToggle(pPump, "กด E อัตโนมัติตอนเติม", nil, function() return Config.PumpUseE end, function(v) Config.PumpUseE = v end)
+addToggle(pPump, "กด Spacebar อัตโนมัติตอนเติม", nil, function() return Config.PumpUseSpace end, function(v) Config.PumpUseSpace = v end)
+
+for _, st in ipairs(StepNames) do
+	local b = Instance.new("TextButton", pWarp); b.Size = UDim2.new(1, -6, 0, 38); b.BackgroundColor3 = Palette.BgCard; b.TextColor3 = Palette.TextMain; b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.Text = "  " .. st.label; b.TextXAlignment = Enum.TextXAlignment.Left; round(b, 11); stroke(b, Palette.Stroke, 1, 0.55)
+	b.MouseButton1Click:Connect(function() verifyAndWarpStage(st.key, true) end)
+end
+
+addToggle(pESP, "เปิดออร่า ESP", nil, function() return Config.ESP end, function(v) Config.ESP = v end)
+addToggle(pESP, "คนจริง (เขียว)", nil, function() return Config.ShowPlayers end, function(v) Config.ShowPlayers = v end)
+addToggle(pESP, "ผีจริง (แดง)", nil, function() return Config.ShowGhosts end, function(v) Config.ShowGhosts = v end)
+addToggle(pESP, "ผีล่องหน (ม่วง)", nil, function() return Config.ShowInvisible end, function(v) Config.ShowInvisible = v end)
+addToggle(pESP, "บังคับตรวจ Humanoid คนจริง", nil, function() return Config.StrictHumanCheck end, function(v) Config.StrictHumanCheck = v end)
+local rescanBtn = Instance.new("TextButton", pESP); rescanBtn.Size = UDim2.new(1, -6, 0, 42); rescanBtn.BackgroundColor3 = Palette.Accent2; rescanBtn.TextColor3 = Palette.BgMain; rescanBtn.Font = Enum.Font.GothamBlack; rescanBtn.TextSize = 12; rescanBtn.Text = "รีเซ็ตสถานะร้าน OPEN & ล้าง Backoff"; round(rescanBtn, 12)
+rescanBtn.MouseButton1Click:Connect(function() shopOpen = true; lightsOn = true; table.clear(stageBackoffUntil); table.clear(stageFailCount); guardReason = "SHOP_OPEN_OK"; runDiscovery() end)
+
+local infoCard = Instance.new("Frame", pInfo); infoCard.Size = UDim2.new(1, -6, 0, 220); infoCard.BackgroundColor3 = Palette.BgCard; round(infoCard, 12); stroke(infoCard, Palette.Stroke, 1, 0.55)
+local infoLbl = Instance.new("TextLabel", infoCard); infoLbl.Size = UDim2.new(1, -24, 1, -20); infoLbl.Position = UDim2.fromOffset(12, 10); infoLbl.BackgroundTransparency = 1; infoLbl.TextColor3 = Palette.TextMain; infoLbl.Font = Enum.Font.GothamMedium; infoLbl.TextSize = 12; infoLbl.TextXAlignment = Enum.TextXAlignment.Left; infoLbl.TextYAlignment = Enum.TextYAlignment.Top; infoLbl.TextWrapped = true
+
+local function refreshPipelineText(activeKey)
+	local lines = {}
+	for _, st in ipairs(StepNames) do
+		local tag = "WAIT"
+		if st.key == activeKey then tag = "NOW"
+		elseif st.key == "ShrineOffer" then
+			local rem = getShrineRemaining()
+			tag = (rem > 0) and string.format("CD %ds", rem) or "READY"
+		elseif stageBackoffUntil[st.key] and os.clock() < stageBackoffUntil[st.key] then tag = "RETRY"
+		elseif not Discovered.Spots[st.key] then tag = "NO_SPOT"
+		elseif st.key == nextStepKey then tag = "NEXT" end
+		table.insert(lines, string.format("[%s] %s", tag, st.label))
+	end
+	pipeBody.Text = table.concat(lines, "\n")
+end
+
+local mini = false
+minBtn.MouseButton1Click:Connect(function() mini = not mini; local tw = tween(win, TweenInfo.new(0.30, Enum.EasingStyle.Quint), { Size = mini and UDim2.fromOffset(796, 64) or UDim2.fromOffset(796, 544) }); if mini then tw.Completed:Connect(function() if mini then body.Visible = false end end) else body.Visible = true end; minBtn.Text = mini and "+" or "—" end)
+closeBtn.MouseButton1Click:Connect(function() setWindowOpen(false) end)
+pill.MouseButton1Click:Connect(function() setWindowOpen(not win.Visible) end)
+
+local inputConn = UserInputService.InputBegan:Connect(function(inp, gp)
+	if gp then return end
+	if inp.KeyCode == Config.ToggleKey then setWindowOpen(not win.Visible)
+	elseif inp.KeyCode == Config.ChantKey and isUnlocked then interactStage("Chant")
+	elseif inp.KeyCode == Config.FarmKey and isUnlocked then Config.AutoFarm = not Config.AutoFarm
+	elseif inp.KeyCode == Config.PumpKey and isUnlocked then Config.AutoPumpGauge = not Config.AutoPumpGauge end
+end)
+
+-- ==========================================
+-- 5. WORKSPACE AURA & BALANCED MASTER LOOP
+-- ==========================================
+local oldAura = workspace:FindFirstChild("PumpLotOmegaRestoredAura"); if oldAura then oldAura:Destroy() end
+local auraFolder = Instance.new("Folder"); auraFolder.Name = "PumpLotOmegaRestoredAura"; auraFolder.Parent = workspace
+local espCache = {}
+local function clearESP(k) local e = espCache[k]; if e then pcall(function() e.hl:Destroy() end); pcall(function() e.bill:Destroy() end); pcall(function() e.box:Destroy() end); espCache[k] = nil end end
+
+local running = true
+runDiscovery()
+
+local scanThread = task.spawn(function() while running do task.wait(Config.ScanInterval); if running then runDiscovery() end end end)
+
+local farmThread = task.spawn(function()
+	while running do
+		task.wait(Config.FarmStepDelay)
+		if not running then break end
+		if not isUnlocked then farmStatus = "LOCKED"; continue end
+
+		if Config.ForceShopOpenForPay then shopOpen = true end
+
+		runDiscovery()
+		local okCustomer = verifyCustomerBeforePay()
+
+		if not Config.AutoFarm then
+			activeStepKey = "NONE"; nextStepKey = "PumpPay"
+			farmStatus = "IDLE"
+			continue
+		end
+
+		if canOfferShrine() then
+			if not hasDessert() and Discovered.Spots.DessertPickup then
+				nextStepKey = "DessertPickup"
+				verifyAndWarpStage("DessertPickup", false)
+				continue
+			elseif hasDessert() then
+				nextStepKey = "ShrineOffer"
+				equipCategoryTool("Dessert")
+				verifyAndWarpStage("ShrineOffer", false)
+				continue
+			end
+		end
+
+		if okCustomer and Discovered.Spots.PumpPay and (os.clock() - (lastStageDone.PumpPay or -999)) >= Config.StageCooldown then
+			nextStepKey = "PumpPay"
+			if verifyAndWarpStage("PumpPay", false) then
+				local targetPump = (Config.FuelPriority ~= "AUTO") and Config.FuelPriority or requestedFuelType
+				if targetPump == "DIESEL" and Discovered.Spots.PumpDiesel then
+					verifyAndWarpStage("PumpDiesel", false)
+				elseif targetPump == "GASOLINE" and Discovered.Spots.PumpGasoline then
+					verifyAndWarpStage("PumpGasoline", false)
+				end
+				continue
+			end
+		end
+
+		local moved = false
+		for idx = 1, #Config.FlowOrder do
+			local stepKey = Config.FlowOrder[((fallbackCursor + idx - 2) % #Config.FlowOrder) + 1]
+			if stepKey == "ShrineOffer" or stepKey == "DessertPickup" then continue end
+			if stepKey == "PumpPay" and not okCustomer then continue end
+			if Config.FuelPriority == "DIESEL" and stepKey == "PumpGasoline" then continue end
+			if Config.FuelPriority == "GASOLINE" and stepKey == "PumpDiesel" then continue end
+			if (stepKey == "BackRefuel" or stepKey == "PumpDiesel" or stepKey == "PumpGasoline") and not hasFuel() and Discovered.Spots.FuelPickup then
+				stepKey = "FuelPickup"
+			end
+
+			if Discovered.Spots[stepKey] and (os.clock() - (lastStageDone[stepKey] or -999)) >= Config.StageCooldown then
+				nextStepKey = stepKey
+				fallbackCursor = (fallbackCursor % #Config.FlowOrder) + 1
+				if verifyAndWarpStage(stepKey, false) then moved = true; break end
+			end
+		end
+
+		if not moved then
+			activeStepKey = "WAIT"
+			farmStatus = string.format("WAIT(SHRINE %ds)", getShrineRemaining())
+		end
+	end
+end)
+
+local noclipConn = RunService.Stepped:Connect(function()
+	if not running or not isUnlocked or not Config.AutoFarm or not Config.NoClipOnFarm then return end
+	local char = player.Character; if char then for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
+end)
+
+local fpsAccum, fpsFrames, lastFps, gradRot, animClock = 0, 0, 60, 0, 0
+local hbConn = RunService.Heartbeat:Connect(function(dt)
+	if not running then return end
+	animClock += dt
+	gradRot = (gradRot + dt * 78) % 360
+	winGrad.Rotation = gradRot; keyGrad.Rotation = gradRot; pillGrad.Rotation = gradRot; sideGrad.Rotation = (gradRot + 120) % 360
+	spinner.Rotation = (spinner.Rotation + dt * 210) % 360
+	radarRing.Rotation = (radarRing.Rotation - dt * 260) % 360
+	radarDot.BackgroundTransparency = 0.2 + 0.6 * math.abs(math.sin(animClock * 4.5))
+
+	for _, b in ipairs(beamSweeps) do
+		local t = ((animClock * b.speed) + b.phase) % 1
+		b.frame.Position = UDim2.new(-0.45 + t * 1.9, 0, -0.7, 0)
+	end
+	for _, s in ipairs(sparkles) do
+		local pulse = 0.5 + 0.5 * math.sin(animClock * s.freq + s.phase)
+		s.frame.BackgroundTransparency = 0.92 - pulse * 0.78
+		s.frame.Rotation = (s.frame.Rotation + dt * s.spin) % 360
+	end
+
+	fpsAccum += dt; fpsFrames += 1; if fpsAccum >= 0.5 then lastFps = math.floor(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0 end
+
+	if isUnlocked then stepAutoPumpGauge() end
+	gaugeFill.Size = UDim2.new(gaugeFillRatio, 0, 1, 0)
+	gaugeFill.BackgroundColor3 = pumpLockedGreen and Palette.Accent2 or (gaugeFillRatio >= Config.PumpYellowLimit and Palette.Warn or Palette.Accent)
+	gaugeStroke.Color = pumpLockedGreen and Palette.Accent2 or (anomalyAlert and Palette.Danger or Palette.Stroke)
+	gaugeLbl.Text = string.format("PUMP GAUGE: %s (%d%%)", gaugeStateText, math.floor(gaugeFillRatio * 100))
+
+	local char = player.Character; local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and isUnlocked and hum.WalkSpeed ~= Config.WalkSpeed then hum.WalkSpeed = Config.WalkSpeed end
+	local myRoot = findBestPart(char); if not myRoot then return end
+
+	if not isUnlocked or not Config.ESP then
+		for k in pairs(espCache) do clearESP(k) end
+		bannerLbl.Text = isUnlocked and ("ESP OFF  •  " .. farmStatus) or "LOCKED  •  VERIFY KEY TO START"
+		return
+	end
+
+	local targets, pCnt, gCnt, iCnt = {}, 0, 0, 0
+	local now = os.clock()
+
+	if Config.ShowPlayers then
+		for _, entry in ipairs(getRealPlayers()) do
+			local d = (entry.part.Position - myRoot.Position).Magnitude
+			if d <= Config.ESPMaxDistance then pCnt += 1; table.insert(targets, { key = entry.model, model = entry.model, part = entry.part, dist = d, kind = "player", name = entry.name }) end
+		end
+	end
+
+	for m, kind in pairs(Discovered.Entities) do
+		if (kind == "ghost" and Config.ShowGhosts) or (kind == "invisible" and Config.ShowInvisible) then
+			if m and m.Parent and not Players:GetPlayerFromCharacter(m) then
+				local p = findBestPart(m)
+				if p then
+					local d = (p.Position - myRoot.Position).Magnitude
+					ghostMemory[m] = { pos = p.Position, t = now }
+					if d <= Config.ESPMaxDistance then if kind == "ghost" then gCnt += 1 else iCnt += 1 end; table.insert(targets, { key = m, model = m, part = p, dist = d, kind = kind, name = m.Name }) end
+				end
+			end
+		end
+	end
+
+	table.sort(targets, function(a, b) return a.dist < b.dist end)
+	local active, hlUsed = {}, 0
+	for _, it in ipairs(targets) do
+		active[it.key] = true; local st = Styles[it.kind]; local e = espCache[it.key]
+		if not e then
+			local hl = Instance.new("Highlight"); hl.Adornee = it.model; hl.Parent = auraFolder
+			local bill = Instance.new("BillboardGui"); bill.Adornee = it.part; bill.Size = UDim2.fromOffset(224, 28); bill.StudsOffset = Vector3.new(0, 3.8, 0); bill.AlwaysOnTop = true; bill.Parent = auraFolder
+			local lbl = Instance.new("TextLabel", bill); lbl.Size = UDim2.fromScale(1, 1); lbl.BorderSizePixel = 0; lbl.Font = Enum.Font.GothamBlack; lbl.TextSize = 11; round(lbl, 8)
+			local box = Instance.new("SelectionBox"); box.Adornee = it.part; box.LineThickness = 0.05; box.Parent = auraFolder
+			e = { hl = hl, bill = bill, lbl = lbl, box = box }; espCache[it.key] = e
+		end
+		local allowHL = hlUsed < Config.MaxHighlights; e.hl.FillColor = st.Fill; e.hl.OutlineColor = st.Outline; e.hl.FillTransparency = (it.kind == "invisible") and 0.25 or 0.45; e.hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop; e.hl.Enabled = allowHL; if allowHL then hlUsed += 1 end
+		e.box.Color3 = st.Outline; e.box.Visible = (not allowHL) or (it.kind == "invisible")
+		e.lbl.BackgroundColor3 = st.Bg; e.lbl.TextColor3 = st.Outline; e.lbl.Text = string.format("[%s] %s • %dm", st.Tag, it.name, math.floor(it.dist))
+	end
+	for k in pairs(espCache) do if not active[k] then clearESP(k) end end
+
+	refreshPipelineText(activeStepKey)
+	local pingMs = 0; pcall(function() pingMs = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+	local foundStr = (#Discovered.FoundList > 0) and table.concat(Discovered.FoundList, ",") or "NONE"
+	statHumans.Text = tostring(pCnt); statGhosts.Text = tostring(gCnt); statInvis.Text = tostring(iCnt); statFPS.Text = tostring(lastFps); statPing.Text = tostring(pingMs)
+	bannerLbl.Text = string.format("SHOP:%s • NOW:%s • FUEL:%s • CUST:%s • SHRINE:%ds • GUARD:%s", shopOpen and "OPEN" or "CLOSED", activeStepKey, requestedFuelType, customerScanStatus, getShrineRemaining(), guardReason)
+	sideBody.Text = string.format(
+		"SHOP   : %s\nAUTO   : %s\nNOW    : %s\nNEXT   : %s\nFUEL   : %s\nCUST   : %s\nSHRINE : %ds\nGAUGE  : %s (%d%%)\nGUARD  : %s",
+		shopOpen and "OPEN" or "CLOSED",
+		Config.AutoFarm and "ON" or "OFF",
+		activeStepKey,
+		nextStepKey,
+		requestedFuelType,
+		customerScanStatus,
+		getShrineRemaining(),
+		gaugeStateText,
+		math.floor(gaugeFillRatio * 100),
+		guardReason
+	)
+	infoLbl.Text = string.format("ผู้เล่น: %s (@%s) | ID: %d\nร้าน: %s | สถานะ: %s | NOW: %s | NEXT: %s\nน้ำมันที่ลูกค้าขอ: %s | ลูกค้า: %s | ศาลCD: %ds | เกจ: %s\nถือขนม: %s | ถือแกลลอน: %s | Mistakes: %d\nจุดที่เจอ: %s\nPrompts: %s", player.DisplayName, player.Name, player.UserId, shopOpen and "OPEN" or "CLOSED", farmStatus, activeStepKey, nextStepKey, requestedFuelType, customerScanStatus, getShrineRemaining(), gaugeStateText, tostring(hasDessert()), tostring(hasFuel()), mistakeCount, foundStr, Discovered.PromptSummary)
+end)
+
+if getgenv then
+	getgenv().__PUMP_LOT_OMEGA_RESTORED_CLEANUP = function()
+		running = false
+		pcall(function() inputConn:Disconnect() end); pcall(function() noclipConn:Disconnect() end); pcall(function() hbConn:Disconnect() end)
+		pcall(task.cancel, scanThread); pcall(task.cancel, farmThread)
+		for k in pairs(espCache) do clearESP(k) end; pcall(function() auraFolder:Destroy() end); pcall(function() gui:Destroy() end)
+	end
+end
